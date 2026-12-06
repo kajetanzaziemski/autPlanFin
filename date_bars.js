@@ -97,11 +97,17 @@ function insert_date_bar_(sheet, plan) {
   for (let c = maxCols; c >= 1; c--) {
     if (row1[c - 1].toLowerCase() === color) { headerEnd = c; break; }
   }
-  const newEdge = Math.max(headerEnd, last.end, sheet.getLastColumn()) + plan.shift;
-  if (newEdge > maxCols) sheet.insertColumnsAfter(maxCols, newEdge - maxCols);
 
-  // 4.1 make room: shift planning cells to the right (rows 9-11 only)
-  sheet.getRange(r0, plan.insertAt, DATE_BAR.rows, plan.shift).insertCells(SpreadsheetApp.Dimension.COLUMNS);
+  // 4.1 make room: shift planning cells to the right (rows 9-11 only).
+  // Don't add columns up front: Sheets grows the sheet itself when the shift needs room, and
+  // adding columns beforehand as well made the sheet end up with extra empty columns.
+  const slot = sheet.getRange(r0, plan.insertAt, DATE_BAR.rows, plan.shift);
+  try {
+    slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
+  } catch (e) {
+    sheet.insertColumnsAfter(maxCols, plan.shift);      // fallback: only if Sheets refused to shift
+    slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
+  }
 
   // 4.2 spacing format, then the bar itself
   const barStart = plan.insertAt + plan.spacing;
@@ -139,6 +145,8 @@ function insert_date_bar_(sheet, plan) {
   const fillFrom = headerEnd + 1;
   const n = Math.max(headerEnd, last.end) + plan.shift - headerEnd;
   if (n > 0) {
+    const missing = fillFrom + n - 1 - sheet.getMaxColumns();   // header must reach the new edge
+    if (missing > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missing);
     if (headerEnd > 0) {
       // Redraw the header/content border under the new columns: copy the format of the last
       // header column for the last header row and the first content row (the border may be
