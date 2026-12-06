@@ -3,7 +3,7 @@
  *
  * Layout assumptions (constants below):
  *  - single bar: spacing defaults to 1 col with header background
- *  - header = rows 1-17, row 17 has a double bottom border, header background #c9daf8
+ *  - header = rows 1-16 (content starts in row 17), double border between them, header background #c9daf8
  *  - planning section = rows 9-11: row 9 title (merged), row 10 months (1st of month,
  *    optional 13th cell = year), row 11 values (optional 13th cell = sum)
  */
@@ -11,7 +11,8 @@ const DATE_BAR = {
   titleRow: 9,          // first row of the planning section
   rows: 3,              // title, months, values
   headerFirstRow: 1,
-  headerLastRow: 17,
+  headerLastRow: 16,
+  contentFirstRow: 17,   // first row below the header; the header/content border may be stored on either side
   headerColor: "#c9daf8",
 };
 
@@ -134,13 +135,16 @@ function insert_date_bar_(sheet, plan) {
     title.setValue(String(title.getValue()).replace(String(last.year), String(plan.newYear)));
   }
 
-  // 4.1 (cont.) header area: fill new cells outside the planning section, extend the double border
+  // 4.1 (cont.) header area: fill new cells outside the planning section, redraw the header/content border
   const fillFrom = headerEnd + 1;
   const n = Math.max(headerEnd, last.end) + plan.shift - headerEnd;
   if (n > 0) {
     if (headerEnd > 0) {
-      sheet.getRange(DATE_BAR.headerLastRow, headerEnd)
-        .copyTo(sheet.getRange(DATE_BAR.headerLastRow, fillFrom, 1, n), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+      // Redraw the header/content border under the new columns: copy the format of the last
+      // header column for the last header row and the first content row (the border may be
+      // stored as bottom border of the former or top border of the latter).
+      const edge = sheet.getRange(DATE_BAR.headerLastRow, headerEnd, 2, 1);
+      edge.copyTo(sheet.getRange(DATE_BAR.headerLastRow, fillFrom, 2, n), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
     }
     const planEnd = r0 + DATE_BAR.rows - 1;
     sheet.getRange(DATE_BAR.headerFirstRow, fillFrom, r0 - DATE_BAR.headerFirstRow, n).setBackground(color);

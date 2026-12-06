@@ -1,12 +1,12 @@
 # Sheet structure
 
-Rows 1-17: header
-Rows 18+: content
+Rows 1-16: header
+Rows 17+: content
 
 ## Header structure
 
 Unless otherwise specified background #c9daf8. 
-Row 17 contains double border at the bottom.
+Double border between header (row 16) and content (row 17).
 
 Rows 1, 8, 12, 16: empty rows for visual spacing
 Rows 2-7: auto-header, do not edit.
