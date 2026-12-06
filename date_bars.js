@@ -18,25 +18,24 @@ const DATE_BAR = {
 
 const DEFAULT_SPACING = 1;   // used when there is only one bar; filled with the header background
 
-/** Menu entry: adds a date bar for (latest planned year + 1) to the planning section. */
+/** Menu entry (Planowanie > Dodaj plan na kolejny rok): adds a date bar for (latest planned year + 1) to the planning section. */
 function add_planning_year() {
   const ui = SpreadsheetApp.getUi();
   const sheet = SpreadsheetApp.getActiveSheet();
   try {
     const plan = plan_new_date_bar_(sheet);
     const answer = ui.alert(
-      "Add planning year",
-      "Last planned year: " + plan.last.year + " (" + col_letter_(plan.last.start) + "-" + col_letter_(plan.last.end) + ", " +
-        plan.last.width + " cols).\n" +
-        "New bar for " + plan.newYear + " will be inserted at " + col_letter_(plan.insertAt) +
-        " (spacing: " + plan.spacing + " col(s)).\n\nContinue?",
+      "Dodaj plan na kolejny rok",
+      "Ostatni zaplanowany rok: " + plan.last.year + ". " +
+        "Belka dat na rok " + plan.newYear + " zostanie wstawiona po kolumnie " + col_letter_(plan.last.end) + ".\n\n" +
+        "Kontynuować?",
       ui.ButtonSet.YES_NO
     );
     if (answer !== ui.Button.YES) return;
     insert_date_bar_(sheet, plan);
-    sheet.getParent().toast("Added planning bar for " + plan.newYear + ".", "Planning", 5);
+    sheet.getParent().toast("Dodano belkę dat na rok " + plan.newYear + ".", "Planowanie", 5);
   } catch (e) {
-    ui.alert("Cannot add planning year: " + (e.message || e));
+    ui.alert(String(e.message || e));
   }
 }
 
@@ -56,7 +55,7 @@ function find_date_bars_(sheet) {
       if (typeof next === "number" && next >= 1900 && next <= 2200) width = 13;
     }
     if (width !== 12 && width !== 13) {
-      throw new Error("Unexpected date bar width " + width + " at " + col_letter_(start) + DATE_BAR.titleRow + ".");
+      throw new Error("Nieoczekiwana szerokość belki dat (" + width + " kol.) w komórce " + col_letter_(start) + DATE_BAR.titleRow + ".");
     }
     bars.push({ start: start, width: width, end: start + width - 1, year: first.getFullYear() });
   });
@@ -67,13 +66,13 @@ function find_date_bars_(sheet) {
 /** Steps 1-3 of the task: LAST YEAR bar, spacing, where to insert. */
 function plan_new_date_bar_(sheet) {
   const bars = find_date_bars_(sheet);
-  if (!bars.length) throw new Error("No date bars found in rows " + DATE_BAR.titleRow + "-" + (DATE_BAR.titleRow + 2) + ".");
+  if (!bars.length) throw new Error("W wybranym arkuszu nie został zaplanowany żaden okres. Zaplanuj przynajmniej jeden rok, żeby dodać kolejne.");
   const maxYear = Math.max.apply(null, bars.map(b => b.year));
   const last = bars.filter(b => b.year === maxYear).pop();        // rightmost bar of the latest year
   const idx = bars.indexOf(last);
   const prev = idx > 0 ? bars[idx - 1] : null;
   const spacing = prev ? last.start - prev.end - 1 : DEFAULT_SPACING;   // single bar: 1 header-coloured col
-  if (spacing < 0) throw new Error("Date bars overlap.");
+  if (spacing < 0) throw new Error("Belki dat nakładają się na siebie.");
   return {
     last: last,
     prev: prev,
