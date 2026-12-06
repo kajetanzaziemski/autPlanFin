@@ -2,6 +2,7 @@
  * Planning date bars (see instructions.md, "Task: add next year for planning").
  *
  * Layout assumptions (constants below):
+ *  - single bar: spacing defaults to 1 col with header background
  *  - header = rows 1-17, row 17 has a double bottom border, header background #c9daf8
  *  - planning section = rows 9-11: row 9 title (merged), row 10 months (1st of month,
  *    optional 13th cell = year), row 11 values (optional 13th cell = sum)
@@ -13,6 +14,8 @@ const DATE_BAR = {
   headerLastRow: 17,
   headerColor: "#c9daf8",
 };
+
+const DEFAULT_SPACING = 1;   // used when there is only one bar; filled with the header background
 
 /** Menu entry: adds a date bar for (latest planned year + 1) to the planning section. */
 function add_planning_year() {
@@ -68,7 +71,7 @@ function plan_new_date_bar_(sheet) {
   const last = bars.filter(b => b.year === maxYear).pop();        // rightmost bar of the latest year
   const idx = bars.indexOf(last);
   const prev = idx > 0 ? bars[idx - 1] : null;
-  const spacing = prev ? last.start - prev.end - 1 : 0;
+  const spacing = prev ? last.start - prev.end - 1 : DEFAULT_SPACING;   // single bar: 1 header-coloured col
   if (spacing < 0) throw new Error("Date bars overlap.");
   return {
     last: last,
@@ -102,9 +105,13 @@ function insert_date_bar_(sheet, plan) {
   // 4.2 spacing format, then the bar itself
   const barStart = plan.insertAt + plan.spacing;
   if (plan.spacing > 0) {
-    sheet.getRange(r0, plan.prev.end + 1, DATE_BAR.rows, plan.spacing)
-      .copyTo(sheet.getRange(r0, plan.insertAt, DATE_BAR.rows, plan.spacing),
-              SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    const spacingRange = sheet.getRange(r0, plan.insertAt, DATE_BAR.rows, plan.spacing);
+    if (plan.prev) {
+      sheet.getRange(r0, plan.prev.end + 1, DATE_BAR.rows, plan.spacing)
+        .copyTo(spacingRange, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    } else {
+      spacingRange.clear().setBackground(color);     // no earlier bar: standard header background
+    }
   }
   sheet.getRange(r0, last.start, DATE_BAR.rows, last.width)
     .copyTo(sheet.getRange(r0, barStart, DATE_BAR.rows, last.width));
