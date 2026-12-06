@@ -98,16 +98,27 @@ function insert_date_bar_(sheet, plan) {
     if (row1[c - 1].toLowerCase() === color) { headerEnd = c; break; }
   }
 
-  // 4.1 make room: shift planning cells to the right (rows 9-11 only).
+  // 4.1 make room: shift everything from the planning section down (rows 9+) to the right,
+  // so the content below moves together with the bars and empty space opens under the new bar.
   // Don't add columns up front: Sheets grows the sheet itself when the shift needs room, and
   // adding columns beforehand as well made the sheet end up with extra empty columns.
-  const slot = sheet.getRange(r0, plan.insertAt, DATE_BAR.rows, plan.shift);
+  const planEnd = r0 + DATE_BAR.rows - 1;
+  const slot = sheet.getRange(r0, plan.insertAt, sheet.getMaxRows() - r0 + 1, plan.shift);
   try {
     slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
   } catch (e) {
     sheet.insertColumnsAfter(maxCols, plan.shift);      // fallback: only if Sheets refused to shift
     slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
   }
+
+  // The new cells below the planning bar: empty; header rows get the header background,
+  // and the header/content border is redrawn from the neighbouring column.
+  const below = sheet.getRange(planEnd + 1, plan.insertAt, sheet.getMaxRows() - planEnd, plan.shift);
+  below.clear();
+  sheet.getRange(planEnd + 1, plan.insertAt, DATE_BAR.headerLastRow - planEnd, plan.shift).setBackground(color);
+  sheet.getRange(DATE_BAR.headerLastRow, last.end, 2, 1)          // last header row + first content row
+    .copyTo(sheet.getRange(DATE_BAR.headerLastRow, plan.insertAt, 2, plan.shift),
+            SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
 
   // 4.2 spacing format, then the bar itself
   const barStart = plan.insertAt + plan.spacing;
@@ -141,22 +152,14 @@ function insert_date_bar_(sheet, plan) {
     title.setValue(String(title.getValue()).replace(String(last.year), String(plan.newYear)));
   }
 
-  // 4.1 (cont.) header area: fill new cells outside the planning section, redraw the header/content border
+  // 4.1 (cont.) rows 1-8 were not shifted, so they end earlier than the rest of the header:
+  // fill their missing cells at the right edge with the header background.
   const fillFrom = headerEnd + 1;
   const n = Math.max(headerEnd, last.end) + plan.shift - headerEnd;
   if (n > 0) {
-    const missing = fillFrom + n - 1 - sheet.getMaxColumns();   // header must reach the new edge
+    const missing = fillFrom + n - 1 - sheet.getMaxColumns();
     if (missing > 0) sheet.insertColumnsAfter(sheet.getMaxColumns(), missing);
-    if (headerEnd > 0) {
-      // Redraw the header/content border under the new columns: copy the format of the last
-      // header column for the last header row and the first content row (the border may be
-      // stored as bottom border of the former or top border of the latter).
-      const edge = sheet.getRange(DATE_BAR.headerLastRow, headerEnd, 2, 1);
-      edge.copyTo(sheet.getRange(DATE_BAR.headerLastRow, fillFrom, 2, n), SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-    }
-    const planEnd = r0 + DATE_BAR.rows - 1;
     sheet.getRange(DATE_BAR.headerFirstRow, fillFrom, r0 - DATE_BAR.headerFirstRow, n).setBackground(color);
-    sheet.getRange(planEnd + 1, fillFrom, DATE_BAR.headerLastRow - planEnd, n).setBackground(color);
   }
   SpreadsheetApp.flush();
 }
