@@ -193,14 +193,6 @@ function to_text_(data) {
 
 const FORMAT_INFO_MENU_MAX_CELLS = 2000;
 
-/** Adds the "Format info" menu when the spreadsheet is opened. */
-function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu("Format info")
-    .addItem("Dump selection formatting", "dump_selection_format")
-    .addToUi();
-}
-
 /**
  * Logs the formatting of the current selection to the execution log
  * (text format, one block per cell). Borders are included when the advanced
