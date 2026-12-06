@@ -202,41 +202,23 @@ function onOpen() {
 }
 
 /**
- * Writes the formatting of the current selection to the sheet "FormatInfo"
- * (cleared each time): header row + one row per cell, one column per property.
- * Borders are included when the advanced Sheets API service is enabled.
+ * Logs the formatting of the current selection to the execution log
+ * (text format, one block per cell). Borders are included when the advanced
+ * Sheets API service is enabled.
  */
 function dump_selection_format() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const ui = SpreadsheetApp.getUi();
   const range = ss.getActiveRange();
   if (!range) {
-    ui.alert("Select a range first.");
+    SpreadsheetApp.getUi().alert("Select a range first.");
     return;
   }
   const ref = "'" + range.getSheet().getName().replace(/'/g, "''") + "'!" + range.getA1Notation();
-
-  let data;
   try {
-    data = JSON.parse(format_info_(ref, "json", FORMAT_INFO_MENU_MAX_CELLS));
+    Logger.log(format_info_(ref, "text", FORMAT_INFO_MENU_MAX_CELLS));
   } catch (e) {
-    ui.alert(String(e.message || e));
+    SpreadsheetApp.getUi().alert(String(e.message || e));
     return;
   }
-
-  const addrs = Object.keys(data);
-  const keys = Object.keys(data[addrs[0]]);
-  const rows = addrs.map(a => [a].concat(keys.map(k => {
-    const v = data[a][k];
-    return v === null || v === undefined ? "none" : v;
-  })));
-
-  const out = ss.getSheetByName("FormatInfo") || ss.insertSheet("FormatInfo");
-  out.clear();
-  const table = [["cell"].concat(keys)].concat(rows);
-  // Plain-text format so values like "#,##0.00" or "=SUM(A1)" are not interpreted.
-  out.getRange(1, 1, table.length, table[0].length).setNumberFormat("@").setValues(table);
-  out.getRange(1, 1, 1, table[0].length).setFontWeight("bold");
-  out.setFrozenRows(1);
-  out.activate();
+  ss.toast("Written to the execution log (Extensions > Apps Script > Executions).", "Format info", 5);
 }
