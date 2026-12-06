@@ -100,25 +100,30 @@ function insert_date_bar_(sheet, plan) {
 
   // 4.1 make room: shift everything from the planning section down (rows 9+) to the right,
   // so the content below moves together with the bars and empty space opens under the new bar.
-  // Don't add columns up front: Sheets grows the sheet itself when the shift needs room, and
-  // adding columns beforehand as well made the sheet end up with extra empty columns.
   const planEnd = r0 + DATE_BAR.rows - 1;
-  const slot = sheet.getRange(r0, plan.insertAt, sheet.getMaxRows() - r0 + 1, plan.shift);
-  try {
-    slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
-  } catch (e) {
-    sheet.insertColumnsAfter(maxCols, plan.shift);      // fallback: only if Sheets refused to shift
-    slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
+  const atEnd = plan.insertAt > maxCols;      // last bar ends in the very last column of the sheet
+  if (atEnd) {
+    // Nothing to shift: the new space is simply new columns after the last one. (Calling
+    // insertCells on top of freshly added columns made Sheets add the columns a second time.)
+    sheet.insertColumnsAfter(maxCols, plan.shift);
+    const fresh = sheet.getRange(planEnd + 1, plan.insertAt, sheet.getMaxRows() - planEnd, plan.shift);
+    fresh.clear();                            // new columns inherit the last column's format
+    sheet.getRange(planEnd + 1, plan.insertAt, DATE_BAR.headerLastRow - planEnd, plan.shift).setBackground(color);
+    // double border between header and content, only for these new columns
+    sheet.getRange(DATE_BAR.headerLastRow, plan.insertAt, 1, plan.shift)
+      .setBorder(null, null, true, null, null, null, "#000000", SpreadsheetApp.BorderStyle.DOUBLE);
+  } else {
+    // Don't add columns up front: Sheets grows the sheet itself when the shift needs room, and
+    // adding columns beforehand as well made the sheet end up with extra empty columns.
+    // Inserted cells keep the neighbouring formatting, header/content border included.
+    const slot = sheet.getRange(r0, plan.insertAt, sheet.getMaxRows() - r0 + 1, plan.shift);
+    try {
+      slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
+    } catch (e) {
+      sheet.insertColumnsAfter(maxCols, plan.shift);      // fallback: only if Sheets refused to shift
+      slot.insertCells(SpreadsheetApp.Dimension.COLUMNS);
+    }
   }
-
-  // The new cells below the planning bar: empty; header rows get the header background,
-  // and the header/content border is redrawn from the neighbouring column.
-  const below = sheet.getRange(planEnd + 1, plan.insertAt, sheet.getMaxRows() - planEnd, plan.shift);
-  below.clear();
-  sheet.getRange(planEnd + 1, plan.insertAt, DATE_BAR.headerLastRow - planEnd, plan.shift).setBackground(color);
-  sheet.getRange(DATE_BAR.headerLastRow, last.end, 2, 1)          // last header row + first content row
-    .copyTo(sheet.getRange(DATE_BAR.headerLastRow, plan.insertAt, 2, plan.shift),
-            SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
 
   // 4.2 spacing format, then the bar itself
   const barStart = plan.insertAt + plan.spacing;
