@@ -42,7 +42,7 @@ function FORMAT_INFO(ref, format) {
 
 const FORMAT_INFO_MAX_CELLS = 100;
 
-function format_info_(ref, format) {
+function format_info_(ref, format, maxCells) {
   if (!ref || typeof ref !== "string") {
     throw new Error('Pass the target as text, e.g. FORMAT_INFO("A1").');
   }
@@ -58,8 +58,9 @@ function format_info_(ref, format) {
   const sheet = range.getSheet();
   const numRows = range.getNumRows();
   const numCols = range.getNumColumns();
-  if (numRows * numCols > FORMAT_INFO_MAX_CELLS) {
-    throw new Error("Range too large (max " + FORMAT_INFO_MAX_CELLS + " cells).");
+  const limit = maxCells || FORMAT_INFO_MAX_CELLS;
+  if (numRows * numCols > limit) {
+    throw new Error("Range too large (max " + limit + " cells).");
   }
 
   // Batch reads (one call per property for the whole range).
@@ -188,4 +189,54 @@ function to_text_(data) {
     });
     return lines.join("\n");
   }).join("\n\n");
+}
+
+const FORMAT_INFO_MENU_MAX_CELLS = 2000;
+
+/** Adds the "Format info" menu when the spreadsheet is opened. */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("Format info")
+    .addItem("Dump selection formatting", "dump_selection_format")
+    .addToUi();
+}
+
+/**
+ * Writes the formatting of the current selection to the sheet "FormatInfo"
+ * (cleared each time): header row + one row per cell, one column per property.
+ * Borders are included when the advanced Sheets API service is enabled.
+ */
+function dump_selection_format() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ui = SpreadsheetApp.getUi();
+  const range = ss.getActiveRange();
+  if (!range) {
+    ui.alert("Select a range first.");
+    return;
+  }
+  const ref = "'" + range.getSheet().getName().replace(/'/g, "''") + "'!" + range.getA1Notation();
+
+  let data;
+  try {
+    data = JSON.parse(format_info_(ref, "json", FORMAT_INFO_MENU_MAX_CELLS));
+  } catch (e) {
+    ui.alert(String(e.message || e));
+    return;
+  }
+
+  const addrs = Object.keys(data);
+  const keys = Object.keys(data[addrs[0]]);
+  const rows = addrs.map(a => [a].concat(keys.map(k => {
+    const v = data[a][k];
+    return v === null || v === undefined ? "none" : v;
+  })));
+
+  const out = ss.getSheetByName("FormatInfo") || ss.insertSheet("FormatInfo");
+  out.clear();
+  const table = [["cell"].concat(keys)].concat(rows);
+  // Plain-text format so values like "#,##0.00" or "=SUM(A1)" are not interpreted.
+  out.getRange(1, 1, table.length, table[0].length).setNumberFormat("@").setValues(table);
+  out.getRange(1, 1, 1, table[0].length).setFontWeight("bold");
+  out.setFrozenRows(1);
+  out.activate();
 }
